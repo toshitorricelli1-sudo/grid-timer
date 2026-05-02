@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+
+<title>Offline iPad Grid Timer</title>
+
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    font-family: Arial;
+    background: #111;
+    color: white;
+  }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px;
+    background: #000;
+    border-bottom: 2px solid #00ffcc;
+  }
+
+  h1 {
+    font-size: 16px;
+    margin: 0;
+    color: #00ffcc;
+  }
+
+  .clock {
+    font-size: 16px;
+    color: #ffcc00;
+    font-weight: bold;
+  }
+
+  .topbar {
+    padding: 10px;
+    text-align: center;
+  }
+
+  input[type="time"] {
+    padding: 8px;
+    font-size: 14px;
+  }
+
+  button {
+    padding: 6px 10px;
+    font-size: 12px;
+    border: none;
+    border-radius: 5px;
+    margin: 2px;
+  }
+
+  .setBtn { background: #00ffcc; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    background: #222;
+  }
+
+  th, td {
+    border: 1px solid #444;
+    height: 85px;
+    padding: 5px;
+    font-size: 11px;
+    vertical-align: top;
+    text-align: center;
+  }
+
+  th {
+    background: #00ffcc;
+    color: black;
+  }
+
+  .countdown {
+    color: #ff4d4d;
+    font-weight: bold;
+    display: block;
+    margin: 3px 0;
+  }
+
+  .add { background: #ffcc00; }
+  .clear { background: #ff4d4d; color: white; }
+
+</style>
+</head>
+
+<body>
+
+<!-- HEADER CLOCK -->
+<div class="header">
+  <h1>📱 Offline Grid Timer</h1>
+  <div class="clock" id="clock">--:--:--</div>
+</div>
+
+<div class="topbar">
+  <input type="time" id="startInput">
+  <button class="setBtn" onclick="setStart()">SET START</button>
+</div>
+
+<table>
+  <tr>
+    <th>C1</th><th>C2</th><th>C3</th><th>C4</th>
+    <th>C5</th><th>C6</th><th>C7</th><th>C8</th>
+  </tr>
+
+  <tr>
+    <td onclick="selectSlot(this,'C1')">C1</td>
+    <td onclick="selectSlot(this,'C2')">C2</td>
+    <td onclick="selectSlot(this,'C3')">C3</td>
+    <td onclick="selectSlot(this,'C4')">C4</td>
+    <td onclick="selectSlot(this,'C5')">C5</td>
+    <td onclick="selectSlot(this,'C6')">C6</td>
+    <td onclick="selectSlot(this,'C7')">C7</td>
+    <td onclick="selectSlot(this,'C8')">C8</td>
+  </tr>
+
+  <tr>
+    <th>B8</th><th>B9</th><th>B10</th>
+    <th colspan="5">---</th>
+  </tr>
+
+  <tr>
+    <td onclick="selectSlot(this,'B8')">B8</td>
+    <td onclick="selectSlot(this,'B9')">B9</td>
+    <td onclick="selectSlot(this,'B10')">B10</td>
+    <td colspan="5">---</td>
+  </tr>
+</table>
+
+<script>
+let slots = {};
+let selected = null;
+
+// CLOCK (offline safe)
+function updateClock(){
+  let now = new Date();
+  document.getElementById("clock").innerText =
+    now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+}
+setInterval(updateClock,1000);
+updateClock();
+
+function timeToDate(t){
+  let [h,m] = t.split(":").map(Number);
+  let d = new Date();
+  d.setHours(h,m,0,0);
+  return d;
+}
+
+function formatTime(d){
+  return d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+}
+
+// SELECT SLOT
+function selectSlot(cell,id){
+  selected = {cell,id};
+}
+
+// SET START (OFFLINE SAFE)
+function setStart(){
+  if(!selected){
+    alert("Pumili ng slot!");
+    return;
+  }
+
+  let val = document.getElementById("startInput").value;
+  if(!val){
+    alert("Set start time!");
+    return;
+  }
+
+  let start = timeToDate(val);
+  let end = new Date(start.getTime() + 60*60000);
+
+  slots[selected.id] = {start,end,cell:selected.cell};
+
+  render(selected.id);
+  document.getElementById("startInput").value = "";
+}
+
+// RENDER SLOT
+function render(id){
+  let s = slots[id];
+
+  s.cell.innerHTML = `
+    ${id}<br>
+    ${formatTime(s.start)} → ${formatTime(s.end)}<br>
+    <span class="countdown" id="cd-${id}">--:--:--</span><br>
+
+    <button class="add" onclick="addTime('${id}',5)">+5</button>
+    <button class="add" onclick="addTime('${id}',10)">+10</button>
+    <button class="add" onclick="addTime('${id}',30)">+30</button>
+    <button class="add" onclick="addTime('${id}',60)">+60</button>
+    <button class="clear" onclick="clearSlot('${id}')">X</button>
+  `;
+}
+
+// EXTEND
+function addTime(id,mins){
+  slots[id].end = new Date(slots[id].end.getTime() + mins*60000);
+  render(id);
+}
+
+// CLEAR
+function clearSlot(id){
+  slots[id].cell.innerHTML = id;
+  delete slots[id];
+}
+
+// COUNTDOWN (offline safe)
+setInterval(()=>{
+  let now = new Date();
+
+  for(let id in slots){
+    let diff = slots[id].end - now;
+    let el = document.getElementById("cd-"+id);
+
+    if(el){
+      if(diff > 0){
+        let h = Math.floor(diff/3600000);
+        let m = Math.floor((diff%3600000)/60000);
+        let s = Math.floor((diff%60000)/1000);
+
+        el.innerHTML =
+          `${h.toString().padStart(2,'0')}:`+
+          `${m.toString().padStart(2,'0')}:`+
+          `${s.toString().padStart(2,'0')}`;
+      } else {
+        el.innerHTML = "TIME OUT ⛔";
+      }
+    }
+  }
+},1000);
+
+</script>
+
+</body>
+</html>
